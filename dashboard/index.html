@@ -58,6 +58,7 @@ em{font-family:var(--serif);font-style:italic;font-weight:400;letter-spacing:-.0
 #login input{width:100%;padding:14px 18px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff;font:inherit;outline:none}
 #login input:focus{border-color:rgba(255,255,255,.5)}
 #login button{width:100%;padding:14px 18px;border-radius:999px;border:0;background:#fff;color:#111;font-weight:600;cursor:pointer}
+#login button.ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.3)}
 #login button[disabled]{opacity:.5;cursor:wait}
 #login .lg-msg{min-height:18px;font-size:12.5px;color:#f2a0bd;text-align:center}
 #login .lg-note{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.4);text-align:center}
@@ -561,6 +562,7 @@ input[type=checkbox]{accent-color:#121212;width:15px;height:15px}
     <input id="lgEmail" type="email" placeholder="Email" autocomplete="username" required>
     <input id="lgPass" type="password" placeholder="Password" autocomplete="current-password" required>
     <button id="lgBtn" type="submit">Sign in</button>
+    <button id="lgDemo" type="button" class="ghost">Try the demo</button>
     <div class="lg-msg" id="lgMsg" role="alert"></div>
     <div class="lg-note">Your data is read from your Haven database</div>
   </form>
@@ -972,14 +974,20 @@ function showLogin(msg){
   $('lgMsg').textContent = msg || '';
   setTimeout(() => $('lgEmail').focus(), 50);
 }
-$('loginForm').addEventListener('submit', async e => {
-  e.preventDefault();
-  const btn = $('lgBtn'); btn.disabled = true; $('lgMsg').textContent = '';
-  const { error } = await sb.auth.signInWithPassword({ email: $('lgEmail').value.trim(), password: $('lgPass').value });
-  btn.disabled = false; $('lgPass').value = '';
+// Public read-only demo account (viewer role; the database blocks all writes).
+const DEMO_LOGIN = { email: 'advisor@haven.demo', password: 'DemoPassword!2026' };
+async function signIn(email, password){
+  const btns = [$('lgBtn'), $('lgDemo')]; btns.forEach(b => b.disabled = true); $('lgMsg').textContent = '';
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  btns.forEach(b => b.disabled = false); $('lgPass').value = '';
   if (error) return $('lgMsg').textContent = error.message;
   boot();
+}
+$('loginForm').addEventListener('submit', e => {
+  e.preventDefault();
+  signIn($('lgEmail').value.trim(), $('lgPass').value);
 });
+$('lgDemo').addEventListener('click', () => signIn(DEMO_LOGIN.email, DEMO_LOGIN.password));
 async function signOut(){
   if (!confirm('Sign out of Haven?')) return;
   await sb.auth.signOut();

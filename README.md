@@ -1,118 +1,56 @@
 # Haven
 
-A household money dashboard. Every number comes from a Supabase backend, and market prices are live.
+A household money dashboard. It shows accounts, bills, spending, debts, investments and goals in one place, with live market prices and a weekly risk report. The front end is a single static page and the backend runs on Supabase.
 
-## Try it (for friends)
+**Live demo:** https://haven-dashboard-iota.vercel.app/ (click **Try the demo** for read-only access to sample data)
 
-You don't need to set anything up. The owner will send you a **Project URL** and a **publishable key**.
+## Stack
 
-1. Download [`dashboard/index.html`](dashboard/index.html).
-2. Open it in a text editor and find `HAVEN_CONFIG` near the top of the script.
-3. Paste the URL and key you were sent between the quotes, then save.
-4. Open the file in your browser and sign in with the email and password the owner gave you.
+- **Front end:** `dashboard/index.html`, plain HTML/JS with supabase-js. Deployed on Vercel.
+- **Backend:** Supabase (Postgres with row level security, Auth, `pg_cron`).
+- **Market data:** the `market` edge function pulls prices from Finnhub and monthly history from Twelve Data.
 
-The publishable key is meant to be shared. It only lets people sign in. The database's security rules decide what each person can see, and nobody can sign up on their own. Never paste a secret or service_role key into the page.
+## Repo layout
 
-## What's in this repo
-
-- `dashboard/index.html` is the page.
-- `setup.sql`, `upgrade-1.sql` and `supabase/` are the backend. Only the owner needs these.
-
-## Where each number comes from
-
-| On screen | Source |
+| Path | What it is |
 |---|---|
-| Accounts, bills, income, spending, subscriptions, debts, claims | Tables of the same names |
-| Investment account balance, holding values | Units held × live Finnhub price × USD/AED (`holdings_live`, `accounts_live`) |
-| 1-year return, 12-month value chart | Twelve Data month-end closes (`market_history`, `portfolio_history`) |
-| Market pulse (Buy / Hold / Sell) | Finnhub recommendation trends. ETFs usually have none and show none. |
-| Net worth history, "since last month" | Daily snapshots (`net_worth_snapshots`). The line appears after the second day. |
-| Cash flow chart | Your recorded transactions per month (`monthly_cash_flow`) |
-| Agent activity | `activity_log`, written by the database and the market function |
-| Briefing and alerts | Worked out from the data: missing claim documents, the next 7 days of bills, flagged subscriptions, holdings over your guideline |
-| Goals and the 30-day plan | `goals`, `goal_logs`, `plan_items`, `plan_progress` |
-| Foresight (weekly risk report) | `risk_reports`, `risk_findings`, worked out from everything above |
-| Scenario presets | Built from your subscriptions, bank fees, debts, holdings and pending payouts |
+| `dashboard/index.html` | The dashboard |
+| `setup.sql` | Full database setup for a fresh project |
+| `upgrade-1.sql`, `upgrade-3.sql` | Upgrades for databases created by an older `setup.sql` |
+| `supabase/functions/market/` | Edge function for prices, FX and net-worth snapshots |
+| `supabase/migrations/`, `supabase/tests/` | Migrations and database tests (`supabase test db`) |
 
-The scenario lab's starting assumptions come from the `households` row: `expected_return_pct`, `home_growth_pct`, and `fallback_volatility_pct` (used only until a year of price history exists; otherwise volatility is measured from your holdings' real monthly closes). The currency shown is the household's `currency`.
+## Features
 
-The demo holdings are real tickers: VT, FUTU (Futu Holdings, a Chinese fintech broker listed in the US), BND, GLD and SGOV. Change `symbol` and `quantity` in `holdings` to your own. Finnhub's free plan covers US-listed symbols.
-
-## Foresight: the weekly risk report
-
-Every Monday Haven looks a week ahead and writes a report of the risks it can see forming.
-Each one says what is causing it, what it leads to if nothing changes, how severe it is, and
-what would change it. Where a fix can be modelled, the report shows what it would be worth
-over ten years and loads it straight into the Scenario lab.
-
-It currently watches for: bills due in the next week that are larger than the account they
-come from; spending above income; a thin emergency fund; debt at a high rate; a holding above
-your own guideline; flagged subscriptions; claim documents going overdue; goals that have
-fallen behind the pace they need; net worth falling month on month; and holdings with no live
-price (which makes every other figure understated).
-
-A new report raises an alert on the home page and in the bell. Opening Foresight clears it for
-the whole household. **Re-check now** rebuilds the report against your latest numbers.
-
-The analysis is deterministic, not a language model. Every figure in a report traces back to a
-row you can open, the same inputs always produce the same report, and nothing is sent to a
-third party. The report is written by the database itself, so it cannot be edited from a browser.
+- **Overview:** accounts, bills, income, spending, subscriptions, debts and claims.
+- **Investments:** holdings valued as units × live Finnhub price × USD/AED, plus a 1-year return and a 12-month value chart.
+- **Market pulse:** Buy / Hold / Sell from Finnhub recommendation trends (ETFs usually have none).
+- **Net worth and cash flow:** daily snapshots and monthly totals.
+- **Briefing and alerts:** missing claim documents, bills due in the next 7 days, flagged subscriptions, holdings over your guideline.
+- **Goals and a 30-day plan**, with progress tracking.
+- **Scenario lab:** models changes such as cutting subscriptions or paying down debt. Starting assumptions come from the `households` row.
+- **Foresight:** a weekly risk report, generated every Monday. It flags bills larger than the account they come from, spending above income, a thin emergency fund, high-rate debt, concentrated holdings, flagged subscriptions, overdue claim documents, goals that are behind, falling net worth, and holdings with no live price. Each risk comes with its cause, its consequence, its severity and a fix. The analysis is deterministic and runs inside the database, so no data is sent to a third party.
 
 ## Security
-- Row level security on every table, and no access at all without signing in.
-- Owner, member and viewer roles per household.
-- Least-privilege column grants. Prices, the activity feed and goal progress can't be written by any browser.
-- API keys stay server side in the edge function and travel in headers, never in URLs.
-- The database rejects markup in any stored text (the dashboard renders text as HTML).
-- An append-only audit log of every change.
-- The page pins supabase-js with a subresource-integrity hash and sets a Content-Security-Policy that only allows connections to Supabase.
 
-52 automated tests cover this (`supabase test db`).
+- Row level security on every table. Nothing is readable without signing in.
+- Owner, member and viewer roles per household. Sign-up is invite-only.
+- Least-privilege column grants. Prices, activity and goal progress can't be written from a browser.
+- API keys stay server-side in the edge function.
+- Stored text is checked for markup, and an append-only audit log records every change.
+- supabase-js is pinned with a subresource-integrity hash, and a Content-Security-Policy limits connections to Supabase.
 
-## For the owner: setting up the backend (about 10 minutes, all in the browser)
+## Setup
 
-### 1. Create the database
-Supabase dashboard → **SQL Editor** → New query → paste all of [`setup.sql`](setup.sql) → **Run**. Run it once, on a fresh project.
-
-### 2. Get the two market API keys (free)
-- Finnhub: sign up at finnhub.io and copy your API key.
-- Twelve Data: sign up at twelvedata.com and copy your API key.
-
-### 3. Add the market function
-Supabase dashboard → **Edge Functions** → **Deploy a new function** → **Via editor**.
-- Name it exactly `market`.
-- Replace the sample code with [`supabase/functions/market/index.ts`](supabase/functions/market/index.ts), then deploy.
-- Turn **Verify JWT** off for this function (it checks sign-ins itself).
-- **Edge Functions → Secrets**: add `FINNHUB_API_KEY`, `TWELVEDATA_API_KEY` and `CRON_SECRET` (any long random string). Optionally add `ALLOWED_ORIGINS` with the address your dashboard is served from (for example `https://haven.example.com`) to lock the function to your site.
-
-### 4. Turn on background price refresh
-In the SQL Editor run, with your project ref and the same `CRON_SECRET`:
-```sql
-select private.schedule_market_refresh('https://<ref>.supabase.co/functions/v1/market', '<CRON_SECRET>');
-```
-Prices, FX and net-worth snapshots then refresh every 15 minutes even when nobody has the page open. Both values are stored in Vault, not in the job text.
-
-### 7. Weekly foresight reports
-`setup.sql` schedules them for Monday 06:00 if `pg_cron` is available. The dashboard also
-rebuilds a report that is more than a week old whenever someone opens it, so an idle household
-still gets one. Nothing extra to configure.
-
-### Already ran an older setup.sql?
-Run [`upgrade-1.sql`](upgrade-1.sql), then [`upgrade-3.sql`](upgrade-3.sql) for the Foresight
-risk advisor. Both are safe to run more than once.
-Its last line — the `schedule_market_refresh` call — is left commented out on purpose: run it
-separately, on its own, with your project ref and your real `CRON_SECRET` filled in. The SQL
-Editor runs a pasted script as one transaction, so a bad value there would roll back the whole
-upgrade.
-
-### 5. Connect the dashboard
-Supabase dashboard → **Project Settings → API**. Copy the **Project URL** and the **publishable (anon) key**, and paste them into `HAVEN_CONFIG` near the top of the script in `dashboard/index.html`. Both are meant to be public; the database's security rules protect the data. **Never paste the secret or service_role key into the page.**
-
-### 6. Lock down sign-in
-In **Authentication**:
-- Sign In / Providers → **turn off "Allow new users to sign up"**. Haven is invite-only; add people under Users.
-- Passwords: minimum length 12 with lower, upper, digits and symbols. Turn on leaked-password protection if your plan has it.
-- URL Configuration → set **Site URL** to wherever the dashboard is hosted.
-- **Change the demo passwords**, or delete the demo users, before you show this to anyone.
-
-Demo sign-ins: `maya@haven.demo` (owner) and `advisor@haven.demo` (read only), both `HavenDemo!2026`.
+1. **Database:** in the Supabase SQL Editor, run `setup.sql` on a fresh project.
+2. **Edge function:** deploy `supabase/functions/market/index.ts` as `market` with Verify JWT off. Add these secrets:
+   - `FINNHUB_API_KEY`
+   - `TWELVEDATA_API_KEY`
+   - `CRON_SECRET`, a long random string
+   - `ALLOWED_ORIGINS` (optional), your site's URL
+3. **Price refresh:** run this to refresh prices every 15 minutes:
+   ```sql
+   select private.schedule_market_refresh('https://<ref>.supabase.co/functions/v1/market', '<CRON_SECRET>');
+   ```
+4. **Front end:** put your Project URL and publishable key in `HAVEN_CONFIG` in `dashboard/index.html`. Never use the service_role key. Then deploy the `dashboard` folder as a static site.
+5. **Auth:** turn off public sign-ups, set the Site URL, and replace or delete the seeded demo users.
