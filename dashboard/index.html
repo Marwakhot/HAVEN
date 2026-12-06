@@ -2041,10 +2041,11 @@ function init(){
   $('meAv').textContent = D.user.name.charAt(0).toUpperCase(); $('meName').textContent = D.user.name; $('meRole').textContent = ROLE.charAt(0).toUpperCase() + ROLE.slice(1);
   if (riskUnread()) D.notes.unshift({t:'Weekly foresight report ready', s:esc(RISK.headline) + '. Open Foresight to read it.', go:'risk', c:sev(RISK.top_severity).c});
   $('notes').innerHTML = '<h4>Haven noticed</h4>' + (D.notes.length ? '' : '<div class="note-i"><div><b>Nothing needs you right now</b></div></div>') + D.notes.map(x => `<div class="note-i" onclick="go('${x.go}')"><i style="background:${x.c}"></i><div><b>${esc(x.t)}</b><span>${esc(x.s)}</span></div></div>`).join('');
+  $('bell').querySelectorAll('svg').forEach(n => n.remove());
   $('bell').insertAdjacentHTML('afterbegin', IC.bell);
   $('bellCount').textContent = D.notes.length || '';
   const tick = () => { $('clock').textContent = new Date().toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit', second:'2-digit'}); };
-  tick(); setInterval(tick, 1000);
+  tick(); clearInterval(window.clockTimer); window.clockTimer = setInterval(tick, 1000);
   syncSliders(); applyPreset('base');
 }
 $('app').addEventListener('animationend', e => { if (e.target === $('app')) $('app').classList.remove('enter'); });
