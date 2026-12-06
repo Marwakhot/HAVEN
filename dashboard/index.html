@@ -682,8 +682,8 @@ const arrowBtn = go => `<button class="arrow" onclick="event.stopPropagation();g
 // Both are designed to be public: every table is protected by row level security.
 // Never put the secret / service_role key here.
 const HAVEN_CONFIG = {
-  url: 'YOUR_SUPABASE_URL',
-  key: 'YOUR_SUPABASE_PUBLISHABLE_KEY'
+  url: 'https://etqypjvrcqmuktpgdhum.supabase.co',
+  key: 'sb_publishable_QWC4h21VGs0pyQMHS-0SqA_gpAfnbIE'
 };
 const sb = window.supabase.createClient(HAVEN_CONFIG.url, HAVEN_CONFIG.key);
 async function q(p){ const { data, error } = await p; if (error) throw error; return data; }
